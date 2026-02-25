@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GP OBRA | Command Center Premium</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700;900&display=swap');
+        
+        :root {
+            --bg-dark: #0a0b0d;
+            --card-dark: #14161a;
+            --pink-neon: #ffb7c5;
+            --pink-glow: rgba(255, 183, 197, 0.3);
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--bg-dark);
+            color: #ffffff;
+            overflow-x: hidden;
+            font-size: 16px;
+        }
+
+        /* --- CORREÇÃO 1: ADAPTAÇÃO MOBILE --- */
+        @media (max-width: 768px) {
+            .nav-top { padding: 1rem !important; }
+            .nav-top h1 { font-size: 1.2rem !important; }
+            #nav-items { 
+                position: fixed; bottom: 0; left: 0; width: 100%; 
+                background: rgba(17, 17, 17, 0.95); backdrop-filter: blur(10px);
+                display: flex; justify-content: space-around; 
+                padding: 1.2rem; border-top: 1px solid rgba(255,183,197,0.2); z-index: 1000;
+            }
+            .nav-btn { font-size: 0.65rem !important; letter-spacing: 0.05em !important; }
+            main { padding: 1rem !important; padding-bottom: 120px !important; }
+            h2 { font-size: 2.2rem !important; }
+            .grid { grid-template-columns: 1fr !important; }
+            #chat-widget { width: 95% !important; right: 2.5% !important; bottom: 90px !important; height: 70vh !important; }
+        }
+
+        .nav-top {
+            background: rgba(10, 11, 13, 0.9);
+            backdrop-filter: blur(15px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            z-index: 100;
+        }
+
+        .nav-btn {
+            position: relative;
+            transition: all 0.3s ease;
+            color: #64748b;
+            font-size: 0.9rem;
+            letter-spacing: 0.12em;
+            font-weight: 700;
+        }
+
+        .nav-btn.active {
+            color: var(--pink-neon);
+            text-shadow: 0 0 10px var(--pink-glow);
+        }
+
+        .card-main {
+            background: var(--card-dark);
+            border-radius: 2rem;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeInUp 0.5s ease forwards; }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .tech-layer {
+            pointer-events: none;
+            mix-blend-mode: multiply;
+            transition: opacity 0.4s ease;
+        }
+
+        #chat-widget {
+            position: fixed; bottom: 110px; right: 30px;
+            width: 380px; height: 550px; z-index: 50;
+            display: none; flex-direction: column;
+        }
+
+        .pink-btn {
+            background: var(--pink-neon); color: #000;
+            font-weight: 900; transition: all 0.3s ease;
+            font-size: 0.8rem; text-transform: uppercase;
+        }
+
+        .btn-delete {
+            position: absolute; top: 15px; right: 15px;
+            color: rgba(255,255,255,0.2); transition: all 0.2s;
+            cursor: pointer; z-index: 10;
+        }
+        .btn-delete:hover { color: #ef4444; transform: scale(1.2); }
+
+        input, textarea {
+            background: rgba(0,0,0,0.4) !important;
+            border: 1px solid rgba(255,255,255,0.08) !important;
+            color: white !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-overlay" class="fixed inset-0 bg-black flex items-center justify-center z-[2000]">
+        <div class="card-main p-12 max-w-md w-full text-center">
+            <h1 class="text-4xl font-900 mb-2 tracking-tighter italic">GP<span style="color: var(--pink-neon)">:OBRA</span></h1>
+            <p class="text-[10px] text-gray-500 uppercase tracking-[0.6em] mb-12">Command Center Premium</p>
+            <div class="space-y-5">
+                <input type="email" id="login-email" placeholder="E-MAIL" class="w-full p-5 rounded-2xl outline-none text-center">
+                <input type="password" id="login-pass" placeholder="SENHA" class="w-full p-5 rounded-2xl outline-none text-center">
+            </div>
+            <button onclick="realizarLogin()" class="w-full pink-btn p-5 rounded-2xl mt-10 shadow-lg">Acessar Painel</button>
+        </div>
+    </div>
+
+    <div id="app-content" class="hidden min-h-screen flex flex-col">
+        <header class="nav-top sticky top-0 px-10 py-6 flex justify-between items-center">
+            <h1 class="text-2xl font-900 tracking-tighter italic">GP<span style="color: var(--pink-neon)">:OBRA</span></h1>
+            <div class="flex items-center gap-6">
+                <div class="text-right hidden sm:block">
+                    <p id="user-name-top" class="text-[12px] font-bold text-white uppercase"></p>
+                    <p id="user-role-badge" class="text-[9px] text-pink-300 font-black tracking-widest uppercase"></p>
+                </div>
+                <button onclick="sairSistema()" class="text-[10px] text-red-500 font-black border border-red-500/30 px-3 py-1 rounded-full">SAIR</button>
+            </div>
+        </header>
+
+        <nav id="nav-items" class="hidden md:flex justify-center gap-10 py-4 border-b border-white/5"></nav>
+
+        <main class="flex-1 p-8 lg:p-12 max-w-[1600px] mx-auto w-full">
+            
+            <section id="tab-projeto3d" class="tab-content active">
+                <h2 class="text-5xl font-900 uppercase italic tracking-tighter mb-10">Visão Geral</h2>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+                    <div class="lg:col-span-2 card-main overflow-hidden border-2 border-pink-300/10 relative bg-white flex items-center justify-center p-4">
+                        <div class="absolute top-6 right-6 z-50">
+                            <div class="bg-black/80 backdrop-blur-xl p-6 rounded-[2.5rem] border border-white/10 shadow-2xl min-w-[210px]">
+                                <p class="text-[9px] font-black text-pink-300 uppercase tracking-[0.3em] mb-5 opacity-70">Camadas Técnicas</p>
+                                <div class="space-y-4">
+                                    <label class="flex justify-between items-center cursor-pointer">
+                                        <span class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Hidráulica</span>
+                                        <input type="checkbox" onchange="toggleLayer('layer-hidraulica', this)" class="accent-pink-300">
+                                    </label>
+                                    <label class="flex justify-between items-center cursor-pointer">
+                                        <span class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Elétrica</span>
+                                        <input type="checkbox" onchange="toggleLayer('layer-eletrica', this)" class="accent-pink-300">
+                                    </label>
+                                    <label class="flex justify-between items-center cursor-pointer">
+                                        <span class="text-[10px] font-black text-gray-400 uppercase tracking-widest">Climatização</span>
+                                        <input type="checkbox" onchange="toggleLayer('layer-clima', this)" class="accent-pink-300">
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="relative w-full h-full flex items-center justify-center min-h-[300px]">
+                            <img id="planta-base" src="https://exvsnqybuvkabavwyrsu.supabase.co/storage/v1/object/public/projeto-arquivos/planta%20cinza.png" class="max-w-full max-h-[600px] object-contain transition-all duration-500 z-10">
+                            <img id="layer-hidraulica" src="https://exvsnqybuvkabavwyrsu.supabase.co/storage/v1/object/public/projeto-arquivos/hidraulica.png" class="tech-layer absolute max-w-full max-h-[600px] object-contain opacity-0 z-20">
+                            <img id="layer-eletrica" src="https://exvsnqybuvkabavwyrsu.supabase.co/storage/v1/object/public/projeto-arquivos/eletrica.png" class="tech-layer absolute max-w-full max-h-[600px] object-contain opacity-0 z-30">
+                            <img id="layer-clima" src="https://exvsnqybuvkabavwyrsu.supabase.co/storage/v1/object/public/projeto-arquivos/climatizacao.png" class="tech-layer absolute max-w-full max-h-[600px] object-contain opacity-0 z-40">
+                        </div>
+                    </div>
+                    <div class="card-main p-10 flex flex-col justify-between border-r-8 border-pink-300/20">
+                        <div>
+                            <h3 class="text-pink-200 text-[11px] font-900 uppercase tracking-widest mb-8 italic">System Status</h3>
+                            <div class="border-l-2 border-pink-300/30 pl-6">
+                                <p class="text-[11px] text-gray-500 uppercase font-bold">Progresso Total</p>
+                                <p class="text-3xl font-black italic">85.4%</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="tab-diario" class="tab-content">
+                <div class="flex justify-between items-center mb-10">
+                    <h2 class="text-5xl font-900 uppercase italic tracking-tighter">Diário</h2>
+                    <button id="btn-novo-relato" onclick="abrirModal('modal-diario')" class="hidden pink-btn px-10 py-4 rounded-xl">Novo Relato</button>
+                </div>
+                <div id="feed-diario" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10"></div>
+            </section>
+
+            <section id="tab-pedidos" class="tab-content">
+                <div class="flex justify-between items-center mb-10">
+                    <h2 class="text-5xl font-900 uppercase italic tracking-tighter">Materiais</h2>
+                    <button id="btn-novo-pedido" onclick="abrirModal('modal-pedido')" class="hidden pink-btn px-10 py-4 rounded-xl">Solicitar</button>
+                </div>
+                <div id="lista-pedidos-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8"></div>
+            </section>
+        </main>
+    </div>
+
+    <div id="chat-bubble" onclick="toggleChat()" class="fixed bottom-8 right-8 w-16 h-16 bg-[#ffb7c5] rounded-2xl flex items-center justify-center cursor-pointer z-[110] shadow-2xl transition-transform hover:scale-110">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
+    </div>
+
+    <div id="chat-widget" class="card-main flex flex-col overflow-hidden border border-pink-300/20 shadow-2xl">
+        <div class="p-6 bg-pink-300 text-black flex justify-between items-center font-900 text-[11px] uppercase tracking-widest">
+            <span>Chat ao Vivo</span>
+            <button onclick="toggleChat()" class="text-xl">✕</button>
+        </div>
+        <div id="chat-messages" class="flex-1 p-6 overflow-y-auto space-y-4"></div>
+        <form onsubmit="event.preventDefault(); enviarMensagemChat();" class="p-5 bg-black/60 flex gap-3 border-t border-white/5">
+            <input type="text" id="chat-input" placeholder="Sua mensagem..." class="flex-1 bg-transparent p-2 text-sm outline-none">
+            <button type="submit" class="text-pink-300 font-black text-[12px] uppercase">Enviar</button>
+        </form>
+    </div>
+
+    <div id="modal-diario" class="fixed inset-0 bg-black/95 z-[3000] hidden flex items-center justify-center p-6">
+        <div class="card-main p-10 max-w-lg w-full">
+            <h3 class="text-2xl font-bold mb-6 text-pink-200">Novo Relato</h3>
+            <textarea id="texto-diario" class="w-full h-44 rounded-2xl p-5 mb-4 outline-none" placeholder="O que foi feito?"></textarea>
+            <input type="file" id="file-diario-obra" class="hidden" onchange="previewFotoDiario(event)">
+            <button onclick="document.getElementById('file-diario-obra').click()" class="w-full p-4 border border-dashed border-white/20 rounded-xl mb-4 text-[10px] text-gray-400 uppercase font-black">Anexar Foto</button>
+            <div class="flex gap-4">
+                <button onclick="fecharModal('modal-diario')" class="flex-1 text-gray-500 font-bold">Cancelar</button>
+                <button onclick="salvarDiarioNoBanco()" class="flex-1 pink-btn p-5 rounded-xl">Publicar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-pedido" class="fixed inset-0 bg-black/95 z-[3000] hidden flex items-center justify-center p-6">
+        <div class="card-main p-10 max-w-lg w-full">
+            <h3 class="text-2xl font-bold mb-6 text-pink-200 italic uppercase">Solicitar Material</h3>
+            <input type="text" id="mat-nome" placeholder="MATERIAL" class="w-full p-4 mb-4 rounded-xl outline-none border border-white/5">
+            <input type="text" id="mat-qtd" placeholder="QUANTIDADE" class="w-full p-4 mb-6 rounded-xl outline-none border border-white/5">
+            <div class="flex gap-4">
+                <button onclick="fecharModal('modal-pedido')" class="flex-1 text-gray-500 font-bold uppercase">Voltar</button>
+                <button onclick="enviarSolicitacaoMaterial()" class="flex-1 pink-btn p-5 rounded-xl">Enviar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPA_URL = "https://exvsnqybuvkabavwyrsu.supabase.co";
+        const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV4dnNucXlidXZrYWJhdnd5cnN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4OTg0MDEsImV4cCI6MjA4NjQ3NDQwMX0.LQX2wS5XyAj1GAZmDqR4uXtVDu36nMcGGy2RKtpkJ5c";
+        const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY);
+
+        let userState = { email: '', role: '', fotoBase64: null };
+
+        window.onload = function() {
+            const saved = localStorage.getItem('gp_obra_session');
+            if (saved) {
+                userState = JSON.parse(saved);
+                ativarApp();
+            }
+        };
+
+        async function realizarLogin() {
+            const email = document.getElementById('login-email').value.trim().toLowerCase();
+            const pass = document.getElementById('login-pass').value;
+            if(pass.length >= 3) {
+                userState.email = email;
+                userState.role = (email.includes('eng') || email.includes('mestre')) ? 'ADMIN' : 'CLIENTE';
+                localStorage.setItem('gp_obra_session', JSON.stringify(userState));
+                ativarApp();
+            }
+        }
+
+        function ativarApp() {
+            document.getElementById('login-overlay').style.display = 'none';
+            document.getElementById('app-content').classList.remove('hidden');
+            document.getElementById('user-name-top').innerText = userState.email.split('@')[0];
+            document.getElementById('user-role-badge').innerText = userState.role + " ACCESS";
+            iniciarMenu(); carregarDiario(); carregarPedidos(); carregarChat(); inscreverRealtime();
+        }
+
+        function sairSistema() {
+            localStorage.removeItem('gp_obra_session');
+            location.reload();
+        }
+
+        async function excluirRegistro(tabela, id) {
+            if(!confirm("Deseja apagar este registro permanentemente?")) return;
+            const { error } = await sb.from(tabela).delete().eq('id', id);
+            if(error) {
+                alert("Erro ao excluir: " + error.message);
+            } else {
+                // Força o recarregamento da aba correta
+                if(tabela === 'diario_obra') carregarDiario();
+                if(tabela === 'pedidos_materiais') carregarPedidos();
+            }
+        }
+
+        function iniciarMenu() {
+            const itens = [{id:'projeto3d', l:'PROJETO'}, {id:'diario', l:'DIÁRIO'}, {id:'pedidos', l:'MATERIAIS'}];
+            document.getElementById('nav-items').innerHTML = itens.map(m => `
+                <button onclick="switchTab('${m.id}')" class="nav-btn" id="btn-${m.id}">${m.l}</button>
+            `).join('');
+            if(userState.role === 'ADMIN') {
+                document.getElementById('btn-novo-relato').classList.remove('hidden');
+                document.getElementById('btn-novo-pedido').classList.remove('hidden');
+            }
+            switchTab('projeto3d');
+        }
+
+        function switchTab(id) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-'+id).classList.add('active');
+            if(document.getElementById('btn-'+id)) document.getElementById('btn-'+id).classList.add('active');
+        }
+
+        function toggleLayer(layerId, checkbox) {
+            const layers = ['layer-hidraulica', 'layer-eletrica', 'layer-clima'];
+            const plantaBase = document.getElementById('planta-base');
+            if (checkbox.checked) {
+                layers.forEach(l => document.getElementById(l).style.opacity = "0");
+                document.getElementById(layerId).style.opacity = "1";
+                plantaBase.style.opacity = "0.2";
+            } else {
+                document.getElementById(layerId).style.opacity = "0";
+                plantaBase.style.opacity = "1";
+            }
+        }
+
+        async function carregarDiario() {
+            const { data } = await sb.from('diario_obra').select('*').order('id', { ascending: false });
+            if (data) {
+                document.getElementById('feed-diario').innerHTML = data.map(item => `
+                    <div class="card-main p-8 bg-white/[0.02] relative group">
+                        ${userState.role === 'ADMIN' ? `<button onclick="excluirRegistro('diario_obra', ${item.id})" class="btn-delete">✕</button>` : ''}
+                        <p class="text-[10px] font-black text-pink-300 uppercase mb-4">${item.autor} • ${new Date(item.created_at).toLocaleDateString()}</p>
+                        <p class="text-gray-300 mb-6 text-sm">${item.descricao}</p>
+                        ${item.midia_url ? `<img src="${item.midia_url}" class="w-full h-48 object-cover rounded-2xl grayscale group-hover:grayscale-0 transition-all border border-white/5">` : ''}
+                    </div>
+                `).join('');
+            }
+        }
+
+        async function carregarPedidos() {
+            const { data } = await sb.from('pedidos_materiais').select('*').order('id', { ascending: false });
+            if (data) {
+                document.getElementById('lista-pedidos-container').innerHTML = data.map(p => `
+                    <div class="card-main p-8 bg-white/[0.02] relative border-l-4 border-pink-300/30">
+                        ${userState.role === 'ADMIN' ? `<button onclick="excluirRegistro('pedidos_materiais', ${p.id})" class="btn-delete">✕</button>` : ''}
+                        <p class="font-bold text-white uppercase text-sm">${p.material}</p>
+                        <p class="text-[11px] text-gray-500 uppercase font-black">Qtd: ${p.quantidade}</p>
+                        <span class="text-[9px] font-black px-2 py-1 bg-pink-300/10 text-pink-300 rounded mt-4 inline-block uppercase">${p.status}</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        async function salvarDiarioNoBanco() {
+            const txt = document.getElementById('texto-diario').value;
+            if(!txt) return;
+            await sb.from('diario_obra').insert([{ autor: userState.email, descricao: txt, midia_url: userState.fotoBase64 }]);
+            fecharModal('modal-diario'); carregarDiario();
+            document.getElementById('texto-diario').value = "";
+            userState.fotoBase64 = null;
+        }
+
+        function previewFotoDiario(e) {
+            const reader = new FileReader();
+            reader.onload = (event) => userState.fotoBase64 = event.target.result;
+            reader.readAsDataURL(e.target.files[0]);
+        }
+
+        async function enviarSolicitacaoMaterial() {
+            const m = document.getElementById('mat-nome').value;
+            const q = document.getElementById('mat-qtd').value;
+            if(!m) return;
+            await sb.from('pedidos_materiais').insert([{ material: m, quantidade: q, status: 'pendente' }]);
+            fecharModal('modal-pedido'); carregarPedidos();
+            document.getElementById('mat-nome').value = "";
+            document.getElementById('mat-qtd').value = "";
+        }
+
+        function toggleChat() {
+            const c = document.getElementById('chat-widget');
+            c.style.display = (c.style.display === 'flex') ? 'none' : 'flex';
+        }
+
+        async function carregarChat() {
+            const { data } = await sb.from('chat_mensagens').select('*').order('created_at', { ascending: true });
+            if (data) {
+                document.getElementById('chat-messages').innerHTML = "";
+                data.forEach(msg => renderMsg(msg));
+            }
+        }
+
+        function renderMsg(msg) {
+            const div = document.createElement('div');
+            const isMe = msg.autor === userState.email;
+            div.className = isMe ? "self-end bg-pink-300 text-black p-3 rounded-2xl ml-auto max-w-[80%] shadow-lg" : "self-start bg-white/5 p-3 rounded-2xl max-w-[80%] border border-white/5";
+            div.innerHTML = `<p class="text-[10px] opacity-50 font-black mb-1">${msg.autor ? msg.autor.split('@')[0] : 'Usuário'}</p><p class="text-[12px]">${msg.mensagem}</p>`;
+            const chatMessages = document.getElementById('chat-messages');
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        async function enviarMensagemChat() {
+            const i = document.getElementById('chat-input');
+            const mensagem = i.value.trim();
+            if(!mensagem) return;
+            
+            // Inserção no Supabase
+            const { error } = await sb.from('chat_mensagens').insert([{ 
+                autor: userState.email, 
+                mensagem: mensagem 
+            }]);
+            
+            if(error) {
+                console.error("Erro ao enviar:", error);
+            } else {
+                i.value = ''; // Limpa o campo apenas se der certo
+            }
+        }
+
+        function inscreverRealtime() {
+            sb.channel('db-changes').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_mensagens' }, p => renderMsg(p.new))
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'diario_obra' }, () => carregarDiario())
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos_materiais' }, () => carregarPedidos())
+            .subscribe();
+        }
+
+        function abrirModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function fecharModal(id) { document.getElementById(id).classList.add('hidden'); }
+    </script>
+</body>
+</html>
